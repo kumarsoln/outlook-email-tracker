@@ -171,7 +171,7 @@ async function insertTrackingPixel() {
     }
 
     let html = bodyRes.value || "";
-    if (html.includes('data-abvfx-tracker="1"')) {
+    if (html.includes(`${workerUrl}/t/`) || html.includes('data-abvfx-tracker="1"')) {
       btn.disabled = false;
       statusEl.style.color = "#92400e";
       statusEl.textContent = "Tracking pixel is already inserted in this draft.";
@@ -199,7 +199,8 @@ async function insertTrackingPixel() {
         }
       }
 
-      const pixelTag = `<img data-abvfx-tracker="1" src="${data.pixel_url}" width="1" height="1" alt="" style="display:none;width:1px;height:1px;border:0;" />`;
+      // Avoid display:none — Gmail, Outlook, and Apple Mail skip/strip hidden images with display:none
+      const pixelTag = `<img src="${data.pixel_url}" width="1" height="1" alt="" border="0" style="width:1px;height:1px;max-width:1px;max-height:1px;border:0;opacity:0.01;outline:none;text-decoration:none;display:block;" />`;
       const updatedHtml = html.includes("</body>")
         ? html.replace("</body>", `${pixelTag}</body>`)
         : `${html}${pixelTag}`;
