@@ -11,6 +11,14 @@ function getApiKey() {
   return (localStorage.getItem(STORAGE_API_KEY) || "").trim();
 }
 
+function getCurrentSender() {
+  try {
+    return (Office.context.mailbox?.userProfile?.emailAddress || "").trim();
+  } catch {
+    return "";
+  }
+}
+
 function apiHeaders() {
   const headers = { "Content-Type": "application/json" };
   const key = getApiKey();
@@ -79,6 +87,7 @@ async function loadSettingsUI() {
     if (res.ok) {
       const cfg = await res.json();
       document.getElementById("ignoreSelfInput").value = cfg.ignore_self_open_seconds ?? 15;
+      document.getElementById("officeIpsInput").value = cfg.office_ips || "";
     }
   } catch (err) {
     console.error("Could not fetch remote config:", err);
@@ -90,6 +99,7 @@ async function saveSettings() {
   const url = document.getElementById("workerUrlInput").value.trim().replace(/\/+$/, "");
   const key = document.getElementById("apiKeyInput").value.trim();
   const ignoreSecs = parseInt(document.getElementById("ignoreSelfInput").value || "15", 10);
+  const officeIps = document.getElementById("officeIpsInput").value.trim();
 
   if (!url.startsWith("https://")) {
     statusEl.style.color = "#dc2626";
@@ -105,9 +115,11 @@ async function saveSettings() {
     const res = await fetch(`${url}/api/config`, {
       method: "POST",
       headers: apiHeaders(),
-      body: JSON.stringify({ ignore_self_open_seconds: ignoreSecs }),
+      body: JSON.stringify({ ignore_self_open_seconds: ignoreSecs, office_ips: officeIps }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const saved = await res.json();
+    document.getElementById("officeIpsInput").value = saved.office_ips || "";
     statusEl.style.color = "#065f46";
     statusEl.textContent = "Connected & settings saved.";
     checkWorkerConfigured();
@@ -182,12 +194,13 @@ async function insertTrackingPixel() {
     const urls = wrapLinks ? extractUrls(html) : [];
     const subject = document.getElementById("subjectInput").value.trim() || "(No Subject)";
     const recipient = document.getElementById("recipientInput").value.trim() || "Unknown recipient";
+    const sender = getCurrentSender();
 
     try {
       const apiRes = await fetch(`${workerUrl}/api/track`, {
         method: "POST",
         headers: apiHeaders(),
-        body: JSON.stringify({ subject, recipient, urls }),
+        body: JSON.stringify({ subject, recipient, sender, urls }),
       });
       if (!apiRes.ok) throw new Error(`HTTP ${apiRes.status}`);
       const data = await apiRes.json();
@@ -227,6 +240,11 @@ async function insertTrackingPixel() {
 function formatTime(iso) {
   if (!iso) return "";
   try { return new Date(iso).toLocaleString(); } catch { return iso; }
+}
+
+function formatGeo(ev) {
+  const parts = [ev.city, ev.region, ev.country].filter(Boolean);
+  return parts.length ? ` • ${parts.join(", ")}` : "";
 }
 
 function escapeHtml(str) {
@@ -273,24 +291,31 @@ async function loadStats() {
         const localTime = formatTime(o.opened_at);
         const utcTime = o.opened_at ? o.opened_at.slice(11, 19) + " UTC" : "";
         const timeStr = utcTime ? `${localTime} (${utcTime})` : localTime;
+        const geoStr = formatGeo(o);
         const ipStr = o.ip_address ? ` • IP: ${o.ip_address}` : "";
+        const officeTag = o.is_office ? `<span class="tag-office">Office</span>` : "";
         const label = o.proxy_label ? ` (${o.proxy_label})` : "";
-        return `<div class="event-row">Open: ${escapeHtml(timeStr)}${escapeHtml(ipStr)}${escapeHtml(label)}</div>`;
+        return `<div class="event-row">Open: ${escapeHtml(timeStr)}${escapeHtml(geoStr)}${escapeHtml(ipStr)}${officeTag}${escapeHtml(label)}</div>`;
       }).join("");
 
       const clickRows = (em.clicks || []).slice(0, 10).map((c) => {
         const localTime = formatTime(c.clicked_at);
         const utcTime = c.clicked_at ? c.clicked_at.slice(11, 19) + " UTC" : "";
         const timeStr = utcTime ? `${localTime} (${utcTime})` : localTime;
+        const geoStr = formatGeo(c);
         const ipStr = c.ip_address ? ` • IP: ${c.ip_address}` : "";
-        return `<div class="event-row">Click: ${escapeHtml(timeStr)}${escapeHtml(ipStr)} → ${escapeHtml(c.target_url)}</div>`;
+        const officeTag = c.is_office ? `<span class="tag-office">Office</span>` : "";
+        return `<div class="event-row">Click: ${escapeHtml(timeStr)}${escapeHtml(geoStr)}${escapeHtml(ipStr)}${officeTag} → ${escapeHtml(c.target_url)}</div>`;
       }).join("");
+
+      const senderRow = em.sender ? `<div class="email-meta">From: ${escapeHtml(em.sender)}</div>` : "";
 
       return `
         <div class="email-item">
           <div class="email-top">
             <div>
               <div class="email-subject">${escapeHtml(em.subject)}</div>
+              ${senderRow}
               <div class="email-meta">To: ${escapeHtml(em.recipient)}</div>
               <div class="email-meta">Sent: ${escapeHtml(formatTime(em.created_at))}</div>
               <div class="email-meta">ID: ${escapeHtml(em.tracking_id)} • Opens: ${em.open_count || 0}</div>

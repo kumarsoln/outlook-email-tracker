@@ -53,6 +53,10 @@ input[type="text"], input[type="number"], input[type="url"], input[type="passwor
 .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .badge.unopened { background: #f3f4f6; color: #4b5563; }
 .badge.opened { background: #d1fae5; color: #065f46; }
+.tag-office {
+  display: inline-block; background: #e0f2fe; color: #075985;
+  padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 600; margin-left: 4px;
+}
 .events-list { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e5e7eb; font-size: 11px; color: #374151; }
-.event-row { padding: 3px 0; }
+.event-row { padding: 3px 0; line-height: 1.4; }
 .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
