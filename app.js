@@ -269,13 +269,22 @@ async function loadStats() {
         ? `Opened ${em.open_count}x${em.click_count ? ` • ${em.click_count} click` : ""}`
         : "Unopened";
 
-      const openRows = (em.opens || []).slice(0, 5).map((o) =>
-        `<div class="event-row">Open: ${escapeHtml(formatTime(o.opened_at))}${o.proxy_label ? ` (${escapeHtml(o.proxy_label)})` : ""}</div>`
-      ).join("");
+      const openRows = (em.opens || []).slice(0, 10).map((o) => {
+        const localTime = formatTime(o.opened_at);
+        const utcTime = o.opened_at ? o.opened_at.slice(11, 19) + " UTC" : "";
+        const timeStr = utcTime ? `${localTime} (${utcTime})` : localTime;
+        const ipStr = o.ip_address ? ` • IP: ${o.ip_address}` : "";
+        const label = o.proxy_label ? ` (${o.proxy_label})` : "";
+        return `<div class="event-row">Open: ${escapeHtml(timeStr)}${escapeHtml(ipStr)}${escapeHtml(label)}</div>`;
+      }).join("");
 
-      const clickRows = (em.clicks || []).slice(0, 5).map((c) =>
-        `<div class="event-row">Click: ${escapeHtml(formatTime(c.clicked_at))} → ${escapeHtml(c.target_url)}</div>`
-      ).join("");
+      const clickRows = (em.clicks || []).slice(0, 10).map((c) => {
+        const localTime = formatTime(c.clicked_at);
+        const utcTime = c.clicked_at ? c.clicked_at.slice(11, 19) + " UTC" : "";
+        const timeStr = utcTime ? `${localTime} (${utcTime})` : localTime;
+        const ipStr = c.ip_address ? ` • IP: ${c.ip_address}` : "";
+        return `<div class="event-row">Click: ${escapeHtml(timeStr)}${escapeHtml(ipStr)} → ${escapeHtml(c.target_url)}</div>`;
+      }).join("");
 
       return `
         <div class="email-item">
@@ -284,6 +293,7 @@ async function loadStats() {
               <div class="email-subject">${escapeHtml(em.subject)}</div>
               <div class="email-meta">To: ${escapeHtml(em.recipient)}</div>
               <div class="email-meta">Sent: ${escapeHtml(formatTime(em.created_at))}</div>
+              <div class="email-meta">ID: ${escapeHtml(em.tracking_id)} • Opens: ${em.open_count || 0}</div>
             </div>
             <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
               <span class="badge ${badgeClass}">${badgeText}</span>
